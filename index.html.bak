@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年会抽奖大转盘</title>
+  <style>
+    :root {
+      --bg-1: #0f172a;
+      --bg-2: #1f2937;
+      --accent: #f59e0b;
+      --btn: #ef4444;
+      --btn-hover: #f97316;
+      --btn-active: #dc2626;
+      --text: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 20% 20%, #1e293b 0%, var(--bg-1) 45%, var(--bg-2) 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1200px;
+      padding: 40px 24px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .title {
+      font-size: clamp(28px, 4vw, 44px);
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .wheel-wrap {
+      position: relative;
+      width: min(70vw, 640px);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.4));
+    }
+
+    .pointer {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-bottom: 40px solid var(--accent);
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+    }
+
+    .cta {
+      margin-top: 8px;
+      font-size: clamp(20px, 2.6vw, 28px);
+      padding: 16px 48px;
+      border-radius: 999px;
+      border: none;
+      color: #fff;
+      background: var(--btn);
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 12px 24px rgba(239, 68, 68, 0.35);
+    }
+
+    .cta:hover {
+      background: var(--btn-hover);
+      transform: translateY(-2px);
+    }
+
+    .cta:active {
+      background: var(--btn-active);
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .cta[disabled] {
+      cursor: not-allowed;
+      opacity: 0.6;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .hint {
+      font-size: 16px;
+      opacity: 0.7;
+    }
+
+    @media (max-width: 768px) {
+      .page {
+        padding-top: 24px;
+      }
+
+      .pointer {
+        top: -8px;
+        border-left-width: 16px;
+        border-right-width: 16px;
+        border-bottom-width: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="title">年会抽奖大转盘</div>
+    <div class="wheel-wrap">
+      <div class="pointer" aria-hidden="true"></div>
+      <canvas id="wheel" width="800" height="800"></canvas>
+    </div>
+    <button class="cta" id="spinBtn">开始抽奖</button>
+    <div class="hint">点击按钮，转盘将随机指向中奖奖品</div>
+    <audio id="spinAudio" src="" preload="auto"></audio>
+  </div>
+
+  <script>
+    // 奖品数据集中在此处，调整数组长度即可自动适配
+    const items = [
+      { name: "一等奖 · iPhone 15", img: "iphone.jpg" },
+      { name: "二等奖 · AirPods", img: "airpods.jpg" },
+      { name: "三等奖 · 京东卡", img: "jdcard.jpg" },
+      { name: "参与奖 · 定制水杯", img: "cup.jpg" }
+    ];
+
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const spinBtn = document.getElementById("spinBtn");
+    const spinAudio = document.getElementById("spinAudio");
+
+    const dpr = window.devicePixelRatio || 1;
+    const size = Math.min(canvas.width, canvas.height);
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    ctx.scale(dpr, dpr);
+
+    const radius = size / 2;
+    const pointerAngle = Math.PI / 2;
+    const sectorAngle = (Math.PI * 2) / items.length;
+
+    let currentRotation = 0;
+    let spinning = false;
+
+    const colors = items.map((_, index) => {
+      const hue = Math.round((360 / items.length) * index);
+      return `hsl(${hue}, 85%, 60%)`;
+    });
+
+    function drawWheel(rotation) {
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.translate(radius, radius);
+      ctx.rotate(rotation);
+
+      items.forEach((item, index) => {
+        const startAngle = sectorAngle * index;
+        const endAngle = startAngle + sectorAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius - 10, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[index];
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 扇区文字
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 18px Microsoft YaHei";
+        ctx.translate(
+          Math.cos(startAngle + sectorAngle / 2) * (radius * 0.6),
+          Math.sin(startAngle + sectorAngle / 2) * (radius * 0.6)
+        );
+        ctx.rotate(startAngle + sectorAngle / 2 + Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.name, 0, 0);
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      // 中心圆环
+      ctx.beginPath();
+      ctx.arc(radius, radius, radius * 0.14, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fill();
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5
+        ? 4 * t * t * t
+        : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function spin() {
+      if (spinning) return;
+      spinning = true;
+      spinBtn.disabled = true;
+
+      const winnerIndex = Math.floor(Math.random() * items.length);
+      const targetCenter = sectorAngle * winnerIndex + sectorAngle / 2;
+      const targetRotation = pointerAngle - targetCenter;
+      const extraSpins = 5 + Math.floor(Math.random() * 3);
+      const totalRotation = targetRotation + extraSpins * Math.PI * 2;
+
+      const startRotation = currentRotation % (Math.PI * 2);
+      const finalRotation = startRotation + totalRotation;
+      const duration = 5200;
+      const startTime = performance.now();
+
+      if (spinAudio && spinAudio.src) {
+        spinAudio.currentTime = 0;
+        spinAudio.play().catch(() => {});
+      }
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = easeInOutCubic(progress);
+        currentRotation = startRotation + (finalRotation - startRotation) * eased;
+        drawWheel(currentRotation);
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          spinning = false;
+          spinBtn.disabled = false;
+          alert(`恭喜获得：${items[winnerIndex].name}`);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    drawWheel(currentRotation);
+    spinBtn.addEventListener("click", spin);
+    window.addEventListener("resize", () => drawWheel(currentRotation));
+  </script>
+</body>
+</html>
