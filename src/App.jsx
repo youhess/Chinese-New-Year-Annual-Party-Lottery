@@ -398,7 +398,7 @@ const SettingsModal = ({
   const [localParticipants, setLocalParticipants] = useState(
     participants || [],
   );
-  const modalScale = windowScale > 0 ? 1 / windowScale : 1;
+  // const modalScale = windowScale > 0 ? 1 / windowScale : 1;
 
   useEffect(() => {
     if (isOpen) {
@@ -467,7 +467,7 @@ const SettingsModal = ({
   return (
     <div
       className=" fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
-      style={{ transform: `scale(${modalScale})`, transformOrigin: "center" }}
+      style={{ transform: `scale(1.8)`, transformOrigin: "center" }}
     >
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
